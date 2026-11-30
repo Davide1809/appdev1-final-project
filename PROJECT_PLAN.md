@@ -30,7 +30,7 @@ Small shop owners and independent sellers often track products and stock in note
 
 **As a seller, I want to create an account and sign in, so that my inventory is private to me.**
 
-- Registration requires a non-empty username, valid email, and password of at least 8 characters.
+- Registration requires a non-empty username, valid email, and password of at least 6 characters, matching the existing backend validation.
 - Duplicate usernames or email addresses are rejected with a useful validation response; passwords are stored as hashes, never plaintext.
 - Valid credentials create a server-side session and an `HttpOnly` cookie; invalid credentials receive a useful error without revealing whether the username exists.
 - Protected API requests without a session return `401`; logging out invalidates the session and returns the user to the login screen.
