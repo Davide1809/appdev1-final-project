@@ -4,6 +4,8 @@
 
 A backend API for managing inventory across categories and products. Users can create accounts, log in, and manage inventory items including creating, reading, updating, and deleting products and categories. The system includes authentication and authorization to ensure users can only access their own data.
 
+See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for the final application problem statement, MVP, acceptance criteria, data model, routes, API, milestones, and risks.
+
 ## Features
 
 - **User Authentication**: Session-based login and logout
