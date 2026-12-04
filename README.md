@@ -25,7 +25,7 @@ See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for the final application problem state
 ## Setup Instructions
 
 ### Prerequisites
-- Node.js (v14+)
+- Node.js (v20+)
 - MySQL Server (v5.7+) running locally
   - **macOS**: Install via Homebrew: `brew install mysql` and `brew services start mysql`
   - **Linux**: Install via package manager
@@ -37,6 +37,7 @@ See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for the final application problem state
 ### 1. Install Dependencies
 ```bash
 npm install
+npm install --prefix frontend
 ```
 
 ### 2. Create MySQL Database
@@ -60,6 +61,7 @@ mysql -u root inventory_system < schema.sql
 Update `.env` file with your MySQL credentials:
 ```
 DB_HOST=localhost
+DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=your_password
 DB_NAME=inventory_system
@@ -298,3 +300,60 @@ When a user logs in successfully:
 
 ## Author
 Davide Silverii - App Development 1 Final Project
+
+## Inventory Frontend
+
+The React frontend is in `frontend/`. It includes registration and login, protected inventory routes, product and category forms, dashboard search, category filtering, loading states, empty states, and API error feedback.
+
+Development:
+
+```bash
+npm run frontend
+npm run dev
+```
+
+Run the frontend at `http://localhost:5173` and the API at `http://localhost:3000`. The Vite development server proxies `/api` requests to the Express server.
+
+Production build:
+
+```bash
+npm run build
+npm start
+```
+
+The Express server serves `frontend/dist` at `/` when the built frontend exists. The health endpoint is `/health`. Set `FRONTEND_ORIGINS` to the deployed frontend origin for separate-origin deployments.
+
+In production (`NODE_ENV=production`), sessions are stored in the MySQL `sessions` table, which the server creates automatically. The configured database user must be allowed to create that table. Local development continues to use the default in-memory session store.
+
+## Deploy to Railway
+
+The app and its MySQL database can run in one Railway project. The app serves the React frontend and `/api` from the same domain.
+
+1. Push the project to GitHub. Do not commit `.env`, `.env.save`, or local cookie files. The cookie export filenames are ignored by `.gitignore`.
+2. In Railway, create a project from the GitHub repository and add a **MySQL** database service.
+3. Configure the app service:
+   - Build command: `npm ci --omit=dev && npm ci --prefix frontend --include=dev && npm run build`
+   - Start command: `npm start`
+   - Health check path: `/health`
+   - Generate a public domain for the app service.
+4. Add these app-service variables. Replace `MySQL` with the exact database service name, and use Railway's variable-reference picker if available:
+
+   ```text
+   NODE_ENV=production
+   SESSION_SECRET=<long-random-secret>
+   SESSION_COOKIE_SAME_SITE=lax
+   FRONTEND_ORIGINS=https://<your-app-domain>
+   DB_HOST=${{MySQL.MYSQLHOST}}
+   DB_PORT=${{MySQL.MYSQLPORT}}
+   DB_USER=${{MySQL.MYSQLUSER}}
+   DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+   DB_NAME=${{MySQL.MYSQLDATABASE}}
+   ```
+
+   Generate `SESSION_SECRET` locally with `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` and paste it into Railway's variable settings. Do not commit it. Railway supplies `PORT`.
+5. Load `schema.sql` into the Railway database. To connect from MySQL Workbench or the `mysql` CLI, temporarily enable the database's public TCP proxy, use the displayed host/port/credentials, then disable public access. The database user must be allowed to create the `sessions` table; the production server creates it at startup.
+6. Open the generated app URL. Verify registration, login after refresh, category and product CRUD, search/filtering, logout, protected API responses, and the `409` response when deleting a category that contains products.
+
+For an existing database, apply `migrations/001_category_delete_restrict.sql` only after checking that its foreign-key constraint name matches your database.
+
+Railway's Free plan has monthly usage credits and sleeps when idle; usage beyond included credits may cost extra. Check [current Railway pricing](https://railway.com/pricing) and monitor usage.

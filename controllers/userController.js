@@ -43,12 +43,29 @@ module.exports = {
         });
       }
 
+      const cleanUsername = username.trim();
+      const cleanEmail = email.trim();
+      if (!cleanUsername) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Username is required',
+          code: 400
+        });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'A valid email is required',
+          code: 400
+        });
+      }
+
       const connection = await pool.getConnection();
 
       // Check if user already exists
       const [existingUser] = await connection.execute(
         'SELECT id FROM users WHERE username = ? OR email = ?',
-        [username, email]
+        [cleanUsername, cleanEmail]
       );
 
       if (existingUser.length > 0) {
@@ -66,7 +83,7 @@ module.exports = {
       // Insert user into database
       const [result] = await connection.execute(
         'INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)',
-        [username, email, hashedPassword, 'user']
+        [cleanUsername, cleanEmail, hashedPassword, 'user']
       );
 
       await connection.release();
@@ -167,6 +184,7 @@ module.exports = {
           });
         }
 
+        res.clearCookie('connect.sid');
         res.json({
           status: 'success',
           message: 'Logout successful',

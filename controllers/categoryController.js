@@ -90,11 +90,10 @@ module.exports = {
       const { name, description } = req.body;
       const userId = req.session.userId;
 
-      // Validation
-      if (!name) {
+      if (typeof name !== 'string' || !name.trim()) {
         return res.status(400).json({
           status: 'error',
-          message: 'Name is required',
+          message: 'Category name is required',
           code: 400
         });
       }
@@ -105,7 +104,7 @@ module.exports = {
       const [result] = await connection.execute(
         `INSERT INTO categories (name, description, created_by) 
          VALUES (?, ?, ?)`,
-        [name, description || null, userId]
+        [name.trim(), typeof description === 'string' && description.trim() ? description.trim() : null, userId]
       );
 
       await connection.release();
@@ -163,12 +162,28 @@ module.exports = {
       const values = [];
 
       if (name !== undefined) {
+        if (typeof name !== 'string' || !name.trim()) {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Category name cannot be blank',
+            code: 400
+          });
+        }
         updates.push('name = ?');
-        values.push(name);
+        values.push(name.trim());
       }
       if (description !== undefined) {
+        if (typeof description !== 'string') {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Category description must be text',
+            code: 400
+          });
+        }
         updates.push('description = ?');
-        values.push(description);
+        values.push(description.trim() || null);
       }
 
       if (updates.length === 0) {
@@ -235,7 +250,20 @@ module.exports = {
         });
       }
 
-      // Note: Products with this category will be deleted due to ON DELETE CASCADE
+      const [productRows] = await connection.execute(
+        'SELECT id FROM products WHERE category_id = ? LIMIT 1',
+        [id]
+      );
+
+      if (productRows.length > 0) {
+        await connection.release();
+        return res.status(409).json({
+          status: 'error',
+          message: 'Category cannot be deleted because it contains products',
+          code: 409
+        });
+      }
+
       await connection.execute('DELETE FROM categories WHERE id = ?', [id]);
 
       await connection.release();

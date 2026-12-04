@@ -94,11 +94,35 @@ module.exports = {
       const { name, description, category_id, quantity, price } = req.body;
       const userId = req.session.userId;
 
-      // Validation
-      if (!name || !category_id) {
+      if (typeof name !== 'string' || !name.trim()) {
         return res.status(400).json({
           status: 'error',
-          message: 'Name and category_id are required',
+          message: 'Product name is required',
+          code: 400
+        });
+      }
+
+      if (!Number.isInteger(Number(category_id))) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'A valid category is required',
+          code: 400
+        });
+      }
+
+      if (!Number.isInteger(Number(quantity)) || Number(quantity) < 0) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Quantity must be a non-negative whole number',
+          code: 400
+        });
+      }
+
+      if (price !== undefined && price !== null && price !== '' &&
+          (!Number.isFinite(Number(price)) || Number(price) < 0)) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Price must be a non-negative number',
           code: 400
         });
       }
@@ -124,7 +148,14 @@ module.exports = {
       const [result] = await connection.execute(
         `INSERT INTO products (name, description, category_id, quantity, price, created_by) 
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [name, description || null, category_id, quantity || 0, price || 0, userId]
+        [
+          name.trim(),
+          typeof description === 'string' && description.trim() ? description.trim() : null,
+          Number(category_id),
+          Number(quantity),
+          price === undefined || price === null || price === '' ? null : Number(price),
+          userId
+        ]
       );
 
       await connection.release();
@@ -182,24 +213,77 @@ module.exports = {
       const values = [];
 
       if (name !== undefined) {
+        if (typeof name !== 'string' || !name.trim()) {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Product name cannot be blank',
+            code: 400
+          });
+        }
         updates.push('name = ?');
-        values.push(name);
+        values.push(name.trim());
       }
       if (description !== undefined) {
+        if (typeof description !== 'string') {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Product description must be text',
+            code: 400
+          });
+        }
         updates.push('description = ?');
-        values.push(description);
+        values.push(description.trim() || null);
       }
       if (category_id !== undefined) {
+        if (!Number.isInteger(Number(category_id))) {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'A valid category is required',
+            code: 400
+          });
+        }
+        const [categories] = await connection.execute(
+          'SELECT id FROM categories WHERE id = ? AND created_by = ?',
+          [Number(category_id), userId]
+        );
+        if (categories.length === 0) {
+          await connection.release();
+          return res.status(403).json({
+            status: 'error',
+            message: 'Category not found or you do not have permission',
+            code: 403
+          });
+        }
         updates.push('category_id = ?');
-        values.push(category_id);
+        values.push(Number(category_id));
       }
       if (quantity !== undefined) {
+        if (!Number.isInteger(Number(quantity)) || Number(quantity) < 0) {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Quantity must be a non-negative whole number',
+            code: 400
+          });
+        }
         updates.push('quantity = ?');
-        values.push(quantity);
+        values.push(Number(quantity));
       }
       if (price !== undefined) {
+        if (price !== null && price !== '' &&
+            (!Number.isFinite(Number(price)) || Number(price) < 0)) {
+          await connection.release();
+          return res.status(400).json({
+            status: 'error',
+            message: 'Price must be a non-negative number',
+            code: 400
+          });
+        }
         updates.push('price = ?');
-        values.push(price);
+        values.push(price === null || price === '' ? null : Number(price));
       }
 
       if (updates.length === 0) {
