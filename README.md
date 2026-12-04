@@ -324,3 +324,38 @@ npm start
 The Express server serves `frontend/dist` at `/` when the built frontend exists. The health endpoint is `/health`. Set `FRONTEND_ORIGINS` to the deployed frontend origin for separate-origin deployments.
 
 In production (`NODE_ENV=production`), sessions are stored in the MySQL `sessions` table, which the server creates automatically. The configured database user must be allowed to create that table. Local development continues to use the default in-memory session store.
+
+## Deployment
+
+The application is deployed on **Railway**. The Express API and the built React frontend run as a single web service, so both the interface and `/api` routes are available from the same public Railway domain. Railway also provides the MySQL database used by the application.
+
+The deployment was configured as follows:
+
+1. The project was pushed to GitHub and connected to a Railway project.
+2. A MySQL database service was added to the same Railway project.
+3. The web service was configured with:
+
+   ```text
+   Build command: npm ci --omit=dev && npm ci --prefix frontend --include=dev && npm run build
+   Start command: npm start
+   Health check: /health
+   ```
+
+4. The following environment variables were set on the Railway web service:
+
+   ```text
+   NODE_ENV=production
+   SESSION_SECRET=<long-random-secret>
+   SESSION_COOKIE_SAME_SITE=lax
+   FRONTEND_ORIGINS=https://<railway-app-domain>
+   DB_HOST=<Railway MySQL host>
+   DB_PORT=<Railway MySQL port>
+   DB_USER=<Railway MySQL user>
+   DB_PASSWORD=<Railway MySQL password>
+   DB_NAME=<Railway MySQL database>
+   ```
+
+   Railway supplies `PORT`, and the database variables may be connected through Railway variable references instead of copied manually.
+
+5. The `schema.sql` file was loaded into the Railway MySQL database. The production server automatically creates the `sessions` table when the database user has permission to create tables.
+6. A public domain was generated in Railway, and the application was verified at that domain, including login, session persistence, inventory CRUD, and the `/health` endpoint.
